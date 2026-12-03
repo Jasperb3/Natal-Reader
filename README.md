@@ -370,8 +370,8 @@ Key libraries:
 | `crewai` | Multi-agent orchestration framework |
 | `immanuel` (1.9) | Natal chart calculation (Swiss Ephemeris via `pysweph`), per-chart `Config` |
 | `kerykeion` (6.1) | Chart wheel visualization (`libephemeris` backend) |
-| `qdrant-client` | Vector database for RAG |
-| `weasyprint` | PDF conversion from HTML/CSS |
+| `qdrant-client` (~=1.14.3) | Vector database for RAG — pinned because crewai ≥1.15.42 hard-depends on `qdrant-client~=1.14.3` |
+| `md2pdf` (5.x) + `weasyprint` | Markdown → PDF. md2pdf 5 uses Python-Markdown, which needs a blank line before a list; `convert_to_pdf.separate_lists()` adds it |
 | `google-genai` | Gemini embeddings & search |
 | `pydantic` | State management & validation |
 
