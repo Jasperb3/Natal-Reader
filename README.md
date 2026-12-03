@@ -299,8 +299,9 @@ The chart text (Immanuel) and the wheel (Kerykeion) are configured to agree:
   separating uses both objects' speeds.
 - **Kerykeion 6 wheel**: flat orbs (`point_orb_adjustments={}`), aspects to the
   axes only within 1° (`axis_orb_limit=1`, as in Kerykeion 4), and the
-  `"classic"` style. The wheel still draws Desc, IC and the true south node, so
-  it can show lines to them that the text no longer lists.
+  `"classic"` style. Desc, IC and the true south node keep their glyphs but get
+  no aspect lines (`UNASPECTED_POINTS`), matching Immanuel 1.9's unaspected
+  objects.
 
 ### Pre-computed Chart Patterns
 
@@ -310,7 +311,7 @@ The chart calculation step identifies key patterns upfront:
 - **Stelliums**: 3+ planet groupings by sign and house
 - **Hemisphere balance**: eastern/western, northern/southern distribution
 - **Mutual receptions**: planets in each other's domiciles
-- **Tight aspects**: aspects with orb < 2° for prioritized interpretation
+- **Tight aspects**: aspects within 2° of exact (actual separation, not the allowed orb) for prioritized interpretation
 
 ### RAG Pipeline
 

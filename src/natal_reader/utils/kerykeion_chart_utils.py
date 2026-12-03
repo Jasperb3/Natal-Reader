@@ -1,5 +1,5 @@
 import os
-from kerykeion import AstrologicalSubjectFactory, AstrologicalSubjectModel, ChartDataFactory, ChartDrawer
+from kerykeion import AstrologicalSubjectFactory, AstrologicalSubjectModel, ChartDataFactory, ChartDataModel, ChartDrawer
 from natal_reader.utils.screenshot_util import capture_svg_screenshot
 
 # Points drawn on the wheel. Passed to both the subject (kerykeion 6 omits Mean
@@ -42,6 +42,10 @@ ACTIVE_ASPECTS = [
 ]
 AXIS_ORB_LIMIT = 1
 
+# Immanuel 1.9's default unaspected_objects: the chart text lists no aspects to
+# these, so the wheel draws none either. Their glyphs stay on the wheel.
+UNASPECTED_POINTS = ["Descendant", "Imum_Coeli", "True_South_Lunar_Node"]
+
 
 def get_kerykeion_subject(name: str, year: int, month: int, day: int, hour: int, minute: int, city: str, nation: str, longitude: float, latitude: float, timezone: str) -> AstrologicalSubjectModel:
     subject = AstrologicalSubjectFactory.from_birth_data(
@@ -65,7 +69,7 @@ def get_kerykeion_subject(name: str, year: int, month: int, day: int, hour: int,
 
 
 
-def get_kerykeion_natal_chart(subject: AstrologicalSubjectModel, output_directory: str) -> str:
+def build_natal_chart_data(subject: AstrologicalSubjectModel) -> ChartDataModel:
     chart_data = ChartDataFactory.create_natal_chart_data(
         subject,
         active_points=ACTIVE_POINTS,
@@ -77,6 +81,12 @@ def get_kerykeion_natal_chart(subject: AstrologicalSubjectModel, output_director
         # `axes_orbit: 1` setting); 6.x applies no axis limit unless this is set.
         axis_orb_limit=AXIS_ORB_LIMIT,
     )
+    aspects = [a for a in chart_data.aspects if not {a.p1_name, a.p2_name} & set(UNASPECTED_POINTS)]
+    return chart_data.model_copy(update={"aspects": aspects})
+
+
+def get_kerykeion_natal_chart(subject: AstrologicalSubjectModel, output_directory: str) -> str:
+    chart_data = build_natal_chart_data(subject)
     # style="classic" keeps the pre-v6 wheel look (6.x defaults to "modern").
     natal_chart = ChartDrawer(chart_data, style="classic")
 
