@@ -139,3 +139,20 @@ def test_known_time_unchanged(chart_text):
     assert "BIRTH TIME UNKNOWN" not in chart_text
     assert "Chart Ruler:" in chart_text
     assert "* Asc (Angle)" in chart_text
+
+
+def test_aspects_limited_to_verifier_types():
+    # CHART_CONFIG keeps the six aspects the Kerykeion wheel draws and the verifier
+    # checks, rather than immanuel 1.9's default of eleven.
+    from datetime import datetime
+
+    from natal_reader.utils.immanuel_natal_chart import get_chart_facts
+    from natal_reader.utils.report_verifier import ASPECT_TYPES
+    from conftest import FIXTURE_SUBJECT
+
+    dob = datetime.strptime(FIXTURE_SUBJECT["date_of_birth"], "%Y-%m-%d %H:%M:%S")
+    bp = FIXTURE_SUBJECT["birthplace"]
+    facts = get_chart_facts(dob, bp["latitude"], bp["longitude"], bp["timezone"])
+
+    assert facts["aspects"]
+    assert {a["type"] for a in facts["aspects"]} <= set(ASPECT_TYPES)

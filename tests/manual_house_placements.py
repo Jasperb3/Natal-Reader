@@ -1,7 +1,8 @@
 import os
 import json
-from kerykeion import AstrologicalSubject, Report
 from immanuel import charts
+from natal_reader.utils.immanuel_natal_chart import CHART_CONFIG
+from natal_reader.utils.kerykeion_chart_utils import get_kerykeion_subject, ACTIVE_POINTS
 from natal_reader.utils.subject_selection import get_subject_data
 from datetime import datetime
 
@@ -10,49 +11,38 @@ subject = get_subject_data()
 dob = datetime.strptime(subject["date_of_birth"], "%Y-%m-%d %H:%M:%S")
 
 
-def kerykeion_house_placements():
-    kerykeion_natal_subject = AstrologicalSubject(
-        name=subject["name"],
-        year=dob.year,
-        month=dob.month,
-        day=dob.day,
-        hour=dob.hour,
-        minute=dob.minute,
-        city=subject["birthplace"]["place"],
-        nation=subject["birthplace"]["country"],
-        lng=subject["birthplace"]["longitude"],
-        lat=subject["birthplace"]["latitude"],
-        tz_str=subject["birthplace"]["timezone"]
+HOUSE_ATTRS = ["first_house", "second_house", "third_house", "fourth_house", "fifth_house", "sixth_house",
+               "seventh_house", "eighth_house", "ninth_house", "tenth_house", "eleventh_house", "twelfth_house"]
+
+
+def _kerykeion_subject():
+    return get_kerykeion_subject(
+        subject["name"], dob.year, dob.month, dob.day, dob.hour, dob.minute,
+        subject["birthplace"]["place"], subject["birthplace"]["country"],
+        subject["birthplace"]["longitude"], subject["birthplace"]["latitude"],
+        subject["birthplace"]["timezone"],
     )
 
-    kerykeion_report = Report(kerykeion_natal_subject)
 
-    print(f"Kerykeion House Placements: {kerykeion_report.houses_table}")
+def kerykeion_house_placements():
+    kerykeion_natal_subject = _kerykeion_subject()
+    print("Kerykeion House Placements:")
+    for attr in HOUSE_ATTRS:
+        house = getattr(kerykeion_natal_subject, attr)
+        print(f"  {house.name}: {house.abs_pos:.4f} ({house.sign})")
 
 
 def kerykeion_planetary_positions():
-    kerykeion_natal_subject = AstrologicalSubject(
-        name=subject["name"],
-        year=dob.year,
-        month=dob.month,
-        day=dob.day,
-        hour=dob.hour,
-        minute=dob.minute,
-        city=subject["birthplace"]["place"],
-        nation=subject["birthplace"]["country"],
-        lng=subject["birthplace"]["longitude"],
-        lat=subject["birthplace"]["latitude"],
-        tz_str=subject["birthplace"]["timezone"]
-    )
-
-    kerykeion_report = Report(kerykeion_natal_subject)
-
-    print(f"Kerykeion Planetary Positions: {kerykeion_report.planets_table}")
+    kerykeion_natal_subject = _kerykeion_subject()
+    print("Kerykeion Planetary Positions:")
+    for name in ACTIVE_POINTS:
+        point = getattr(kerykeion_natal_subject, name.lower())
+        print(f"  {name}: {point.abs_pos:.4f} ({point.sign}, {point.house})")
 
 
 def immanuel_house_placements():
     immanuel_natal_subject = charts.Subject(dob, subject["birthplace"]["latitude"], subject["birthplace"]["longitude"])
-    immanuel_subject_natal = charts.Natal(immanuel_natal_subject)
+    immanuel_subject_natal = charts.Natal(immanuel_natal_subject, config=CHART_CONFIG)
     immanuel_houses_data = immanuel_subject_natal.houses
 
     for house in immanuel_houses_data.values():
@@ -61,7 +51,7 @@ def immanuel_house_placements():
 
 def immanuel_planetary_positions():
     immanuel_natal_subject = charts.Subject(dob, subject["birthplace"]["latitude"], subject["birthplace"]["longitude"])
-    immanuel_subject_natal = charts.Natal(immanuel_natal_subject)
+    immanuel_subject_natal = charts.Natal(immanuel_natal_subject, config=CHART_CONFIG)
     immanuel_planetary_positions_data = immanuel_subject_natal.objects
 
     for planet in immanuel_planetary_positions_data.values():

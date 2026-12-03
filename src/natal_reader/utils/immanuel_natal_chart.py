@@ -1,37 +1,49 @@
 import json
 from itertools import combinations
 from immanuel import charts
-from immanuel.const import chart
-from immanuel.setup import settings
-from immanuel.classes.serialize import ToJSON
+from immanuel.const import calc, chart
+# Function import on purpose: since immanuel 1.6, `immanuel.settings` is a module
+# holding only the ephemeris-path functions; per-chart options live on a Config.
+from immanuel.settings import set_swe_filepath
 from datetime import datetime
+
+
+def _build_chart_config(house_system: int) -> charts.Config:
+    config = charts.Config()
+    config.house_system = house_system
+
+    # Defaults already include Asc/Desc/MC/IC, True North/South Node, Vertex,
+    # Part of Fortune, True Lilith, Sun–Pluto and Chiron.
+    # config.objects.append(chart.PHOLUS)
+    # config.objects.append(chart.CERES)
+    # config.objects.append(chart.PALLAS)
+    # config.objects.append(chart.JUNO)
+    # config.objects.append(chart.VESTA)
+    # config.objects.append(chart.NORTH_NODE)
+    # config.objects.append(chart.SOUTH_NODE)
+    config.objects.append(chart.LILITH)
+    # config.objects.append(chart.INTERPOLATED_LILITH)
+    config.objects.append(chart.SYZYGY)
+    # config.objects.append(chart.PART_OF_SPIRIT)
+    # config.objects.append(chart.PART_OF_EROS)
+    # config.objects.append(chart.PRE_NATAL_SOLAR_ECLIPSE)
+    # config.objects.append(chart.PRE_NATAL_LUNAR_ECLIPSE)
+    # config.objects.append(chart.POST_NATAL_SOLAR_ECLIPSE)
+    # config.objects.append(chart.POST_NATAL_LUNAR_ECLIPSE)
+
+    # The six aspects the Kerykeion wheel draws (kerykeion_chart_utils.ACTIVE_ASPECTS)
+    # and report_verifier.ASPECT_TYPES checks; immanuel 1.9's default is 11.
+    config.aspects = [
+        calc.CONJUNCTION, calc.OPPOSITION, calc.SQUARE,
+        calc.TRINE, calc.SEXTILE, calc.QUINCUNX,
+    ]
+    return config
+
 
 # Primary house system — matches the Kerykeion wheel (kerykeion_chart_utils.py);
 # whole-sign houses are computed per object below as a supplement for Hellenistic
 # topical work, since Hellenistic technique is whole-sign-house-based.
-settings.house_system = chart.PLACIDUS
-
-# settings.objects.append(chart.PHOLUS)
-# settings.objects.append(chart.CERES)
-# settings.objects.append(chart.PALLAS)
-# settings.objects.append(chart.JUNO)
-# settings.objects.append(chart.VESTA)
-# settings.objects.append(chart.NORTH_NODE)
-# settings.objects.append(chart.SOUTH_NODE)
-settings.objects.append(chart.TRUE_NORTH_NODE)
-settings.objects.append(chart.TRUE_SOUTH_NODE)
-# settings.objects.append(chart.VERTEX)
-settings.objects.append(chart.LILITH)
-# settings.objects.append(chart.TRUE_LILITH)
-# settings.objects.append(chart.INTERPOLATED_LILITH)
-settings.objects.append(chart.SYZYGY)
-settings.objects.append(chart.PART_OF_FORTUNE)
-# settings.objects.append(chart.PART_OF_SPIRIT)
-# settings.objects.append(chart.PART_OF_EROS)
-# settings.objects.append(chart.PRE_NATAL_SOLAR_ECLIPSE)
-# settings.objects.append(chart.PRE_NATAL_LUNAR_ECLIPSE)
-# settings.objects.append(chart.POST_NATAL_SOLAR_ECLIPSE)
-# settings.objects.append(chart.POST_NATAL_LUNAR_ECLIPSE)
+CHART_CONFIG = _build_chart_config(chart.PLACIDUS)
 
 
 SIGN_RULERS = {
@@ -78,12 +90,12 @@ def iter_unique_aspects(chart_data: dict, object_map: dict):
 
 def _compute_chart_data(dob: datetime, latitude: float, longitude: float, timezone: str | None = None) -> dict:
     # Re-assert the ephemeris path: crewai runs flow methods via asyncio.to_thread,
-    # and pyswisseph doesn't reliably retain the path set at import time once a
+    # and the Swiss Ephemeris binding doesn't reliably retain the path set at import time once a
     # different worker thread makes the first Swiss Ephemeris call.
-    settings.set_swe_filepath()
+    set_swe_filepath()
     subject = charts.Subject(dob, latitude, longitude, timezone=timezone)
-    subject_natal = charts.Natal(subject)
-    natal_data = json.dumps(subject_natal, cls=ToJSON, indent=4)
+    subject_natal = charts.Natal(subject, config=CHART_CONFIG)
+    natal_data = json.dumps(subject_natal, cls=charts.ToJSON, indent=4)
     return json.loads(natal_data)
 
 
