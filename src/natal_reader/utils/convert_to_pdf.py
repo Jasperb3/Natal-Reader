@@ -7,9 +7,9 @@ def convert_md_to_pdf(md_file_path: Path) -> Path:
     pdf_file_path = Path(md_file_path).with_suffix('.pdf')
 
     md2pdf(pdf_file_path,
-           md_file_path=md_file_path,
+           md=Path(md_file_path),
            base_url=CHARTS_DIR,
-           css_file_path=CSS_FILE
+           css=CSS_FILE
     )
 
     return pdf_file_path
