@@ -141,6 +141,35 @@ def test_known_time_unchanged(chart_text):
     assert "* Asc (Angle)" in chart_text
 
 
+TROMSO = (69.6492, 18.9553, "Europe/Oslo")
+
+
+def test_polar_birth_falls_back_to_porphyry():
+    # Placidus is undefined inside the polar circle; Kerykeion 6 computes cusps with
+    # Porphyry at the real latitude, and the text must do the same to match the wheel.
+    from datetime import datetime
+
+    from natal_reader.utils.immanuel_natal_chart import _compute_chart_data, get_chart_facts, get_natal_chart
+
+    dob = datetime(1992, 2, 20, 9, 0)
+    lat, lon, tz = TROMSO
+    out = get_natal_chart(dob, lat, lon, tz)
+    facts = get_chart_facts(dob, lat, lon, tz)
+    asc = next(o for o in _compute_chart_data(dob, lat, lon, tz)["objects"].values() if o["name"] == "Asc")
+
+    assert facts["house_system"] == "Porphyrius"
+    assert "House System: Porphyrius" in out
+    assert "Placidus houses are undefined inside the polar circle" in out
+    # Swiss Ephemeris (and Kerykeion 6) put this Ascendant at 302.55° (Aquarius).
+    assert abs(asc["longitude"]["raw"] - 302.55) < 0.01
+    assert facts["asc_sign"] == "Aquarius"
+
+
+def test_mid_latitude_birth_stays_placidus(chart_text):
+    assert "House System: Placidus" in chart_text
+    assert "Placidus houses are undefined" not in chart_text
+
+
 def test_aspects_limited_to_verifier_types():
     # CHART_CONFIG keeps the six aspects the Kerykeion wheel draws and the verifier
     # checks, rather than immanuel 1.9's default of eleven.

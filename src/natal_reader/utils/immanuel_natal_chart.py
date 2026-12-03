@@ -1,5 +1,6 @@
 import json
 from itertools import combinations
+import swisseph as swe
 from immanuel import charts
 from immanuel.const import calc, chart
 # Function import on purpose: since immanuel 1.6, `immanuel.settings` is a module
@@ -44,6 +45,23 @@ def _build_chart_config(house_system: int) -> charts.Config:
 # whole-sign houses are computed per object below as a supplement for Hellenistic
 # topical work, since Hellenistic technique is whole-sign-house-based.
 CHART_CONFIG = _build_chart_config(chart.PLACIDUS)
+
+# Placidus is undefined inside the polar circle. Kerykeion 6 then computes cusps
+# with Porphyry at the real latitude (angles are unaffected), so the text does the
+# same to stay in step with the wheel.
+POLAR_CHART_CONFIG = _build_chart_config(chart.PORPHYRIUS)
+
+
+def _placidus_defined(subject: charts.Subject) -> bool:
+    """True unless Swiss Ephemeris reports the location is inside the polar circle,
+    where Placidus cusps cannot be calculated. Any other error propagates."""
+    try:
+        swe.houses_ex2(subject.julian_date, subject.latitude, subject.longitude, b'P')
+    except swe.Error as error:
+        if "polar circle" not in str(error):
+            raise
+        return False
+    return True
 
 
 SIGN_RULERS = {
@@ -94,7 +112,8 @@ def _compute_chart_data(dob: datetime, latitude: float, longitude: float, timezo
     # different worker thread makes the first Swiss Ephemeris call.
     set_swe_filepath()
     subject = charts.Subject(dob, latitude, longitude, timezone=timezone)
-    subject_natal = charts.Natal(subject, config=CHART_CONFIG)
+    config = CHART_CONFIG if _placidus_defined(subject) else POLAR_CHART_CONFIG
+    subject_natal = charts.Natal(subject, config=config)
     natal_data = json.dumps(subject_natal, cls=charts.ToJSON, indent=4)
     return json.loads(natal_data)
 
@@ -220,6 +239,12 @@ def get_natal_chart(
             f"House System: {chart_data.get('house_system', 'N/A')} "
             "(primary; whole-sign houses provided per object for Hellenistic topics)"
         )
+        if chart_data.get('house_system') != 'Placidus':
+            output_lines.append(
+                "Note: Placidus houses are undefined inside the polar circle, so house "
+                "cusps use Porphyry ('Porphyrius') at the real birth latitude (matching the chart wheel). "
+                "The Ascendant, MC, IC and Descendant are unaffected."
+            )
     else:
         output_lines.append("House System: N/A (birth time unknown)")
     output_lines.append(f"Chart Shape: {chart_data.get('shape', 'N/A')}")
