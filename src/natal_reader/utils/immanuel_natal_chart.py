@@ -564,9 +564,11 @@ def get_natal_chart(
 
     # Tight Aspects Summary (orb < 2°) — reuses the already-deduped unique_aspects
     # list, so this can no longer diverge from the main Aspects section (P0-1).
+    # Immanuel's 'orb' is the allowed orb; the actual separation from exact is
+    # 'difference'.
     tight_aspects = []
     for active_obj, passive_obj, aspect_details in unique_aspects:
-        orb = aspect_details.get('orb', 999)
+        orb = abs(aspect_details['difference']['raw'])
         if orb < 2.0:
             active_name = active_obj.get('name', 'Unknown')
             passive_name = passive_obj.get('name', 'Unknown')

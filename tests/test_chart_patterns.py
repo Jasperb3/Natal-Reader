@@ -185,3 +185,29 @@ def test_aspects_limited_to_verifier_types():
 
     assert facts["aspects"]
     assert {a["type"] for a in facts["aspects"]} <= set(ASPECT_TYPES)
+
+
+def test_tight_aspects_use_actual_separation(chart_text):
+    # "Orb" in Immanuel's aspect data is the *allowed* orb; the actual separation
+    # from exact is `difference`. Tight aspects must be filtered and printed by the
+    # latter.
+    from datetime import datetime
+
+    from natal_reader.utils.immanuel_natal_chart import _compute_chart_data, iter_unique_aspects
+    from conftest import FIXTURE_SUBJECT
+
+    dob = datetime.strptime(FIXTURE_SUBJECT["date_of_birth"], "%Y-%m-%d %H:%M:%S")
+    bp = FIXTURE_SUBJECT["birthplace"]
+    data = _compute_chart_data(dob, bp["latitude"], bp["longitude"])
+    object_map = {str(o["index"]): o for o in data["objects"].values()}
+    expected = {
+        f"{a['name']} {d['type']} {p['name']} (Orb: {abs(d['difference']['raw']):.2f}°)"
+        for a, p, d in iter_unique_aspects(data, object_map)
+        if abs(d["difference"]["raw"]) < 2.0
+    }
+
+    section = chart_text.split("Tight Aspects (Orb < 2°):")[1].split("\n\nAnaretic Placements")[0]
+    printed = {line.strip()[2:] for line in section.splitlines() if line.strip().startswith("- ")}
+
+    assert expected, "fixture chart should have at least one aspect within 2°"
+    assert printed == expected
