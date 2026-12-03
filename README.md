@@ -282,6 +282,26 @@ this happens (`time_known = False` on the flow state):
 - Chart wheel generation is skipped entirely, and the PDF gets a plain note in
   place of the chart image.
 
+### Chart Calculation & Wheel Parity
+
+The chart text (Immanuel) and the wheel (Kerykeion) are configured to agree:
+
+- **House system**: Placidus in both. Inside the polar circle, where Placidus is
+  undefined, both compute the cusps with Porphyry at the real latitude (the
+  angles are unaffected), and the chart text adds a note saying so.
+- **Aspects**: the same six in both (conjunction, opposition, square, trine,
+  sextile, quincunx), set via `CHART_CONFIG.aspects` and Kerykeion's
+  `ACTIVE_ASPECTS`; `report_verifier.ASPECT_TYPES` checks the same six.
+  Immanuel 1.9's default of eleven is deliberately not used.
+- **Immanuel 1.9 aspect rules**: angles and points (Asc, MC, Vertex, Part of
+  Fortune, nodes) form every aspect, not just conjunctions; Desc, IC and the
+  south nodes form none; Asc–MC and node–node pairs are skipped; applying vs
+  separating uses both objects' speeds.
+- **Kerykeion 6 wheel**: flat orbs (`point_orb_adjustments={}`), aspects to the
+  axes only within 1° (`axis_orb_limit=1`, as in Kerykeion 4), and the
+  `"classic"` style. The wheel still draws Desc, IC and the true south node, so
+  it can show lines to them that the text no longer lists.
+
 ### Pre-computed Chart Patterns
 
 The chart calculation step identifies key patterns upfront:
@@ -347,12 +367,17 @@ Key libraries:
 | Package | Purpose |
 |---------|---------|
 | `crewai` | Multi-agent orchestration framework |
-| `immanuel` | Natal chart calculation (Swiss Ephemeris) |
-| `kerykeion` | Chart wheel visualization |
+| `immanuel` (1.9) | Natal chart calculation (Swiss Ephemeris via `pysweph`), per-chart `Config` |
+| `kerykeion` (6.1) | Chart wheel visualization (`libephemeris` backend) |
 | `qdrant-client` | Vector database for RAG |
 | `weasyprint` | PDF conversion from HTML/CSS |
 | `google-genai` | Gemini embeddings & search |
 | `pydantic` | State management & validation |
+
+Only one Swiss Ephemeris binding may be installed: `pysweph` (pulled in by
+immanuel). Don't install kerykeion's `swiss`/`all` extras or `pyswisseph` —
+both ship the same `swisseph` extension module and overwrite each other, and
+`pyswisseph` returns 12 house cusps where `pysweph` returns 13.
 
 ## Output
 
