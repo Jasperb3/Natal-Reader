@@ -1,37 +1,67 @@
 import json
 from itertools import combinations
+import swisseph as swe
 from immanuel import charts
-from immanuel.const import chart
-from immanuel.setup import settings
-from immanuel.classes.serialize import ToJSON
+from immanuel.const import calc, chart
+# Function import on purpose: since immanuel 1.6, `immanuel.settings` is a module
+# holding only the ephemeris-path functions; per-chart options live on a Config.
+from immanuel.settings import set_swe_filepath
 from datetime import datetime
+
+
+def _build_chart_config(house_system: int) -> charts.Config:
+    config = charts.Config()
+    config.house_system = house_system
+
+    # Defaults already include Asc/Desc/MC/IC, True North/South Node, Vertex,
+    # Part of Fortune, True Lilith, Sun–Pluto and Chiron.
+    # config.objects.append(chart.PHOLUS)
+    # config.objects.append(chart.CERES)
+    # config.objects.append(chart.PALLAS)
+    # config.objects.append(chart.JUNO)
+    # config.objects.append(chart.VESTA)
+    # config.objects.append(chart.NORTH_NODE)
+    # config.objects.append(chart.SOUTH_NODE)
+    config.objects.append(chart.LILITH)
+    # config.objects.append(chart.INTERPOLATED_LILITH)
+    config.objects.append(chart.SYZYGY)
+    # config.objects.append(chart.PART_OF_SPIRIT)
+    # config.objects.append(chart.PART_OF_EROS)
+    # config.objects.append(chart.PRE_NATAL_SOLAR_ECLIPSE)
+    # config.objects.append(chart.PRE_NATAL_LUNAR_ECLIPSE)
+    # config.objects.append(chart.POST_NATAL_SOLAR_ECLIPSE)
+    # config.objects.append(chart.POST_NATAL_LUNAR_ECLIPSE)
+
+    # The six aspects the Kerykeion wheel draws (kerykeion_chart_utils.ACTIVE_ASPECTS)
+    # and report_verifier.ASPECT_TYPES checks; immanuel 1.9's default is 11.
+    config.aspects = [
+        calc.CONJUNCTION, calc.OPPOSITION, calc.SQUARE,
+        calc.TRINE, calc.SEXTILE, calc.QUINCUNX,
+    ]
+    return config
+
 
 # Primary house system — matches the Kerykeion wheel (kerykeion_chart_utils.py);
 # whole-sign houses are computed per object below as a supplement for Hellenistic
 # topical work, since Hellenistic technique is whole-sign-house-based.
-settings.house_system = chart.PLACIDUS
+CHART_CONFIG = _build_chart_config(chart.PLACIDUS)
 
-# settings.objects.append(chart.PHOLUS)
-# settings.objects.append(chart.CERES)
-# settings.objects.append(chart.PALLAS)
-# settings.objects.append(chart.JUNO)
-# settings.objects.append(chart.VESTA)
-# settings.objects.append(chart.NORTH_NODE)
-# settings.objects.append(chart.SOUTH_NODE)
-settings.objects.append(chart.TRUE_NORTH_NODE)
-settings.objects.append(chart.TRUE_SOUTH_NODE)
-# settings.objects.append(chart.VERTEX)
-settings.objects.append(chart.LILITH)
-# settings.objects.append(chart.TRUE_LILITH)
-# settings.objects.append(chart.INTERPOLATED_LILITH)
-settings.objects.append(chart.SYZYGY)
-settings.objects.append(chart.PART_OF_FORTUNE)
-# settings.objects.append(chart.PART_OF_SPIRIT)
-# settings.objects.append(chart.PART_OF_EROS)
-# settings.objects.append(chart.PRE_NATAL_SOLAR_ECLIPSE)
-# settings.objects.append(chart.PRE_NATAL_LUNAR_ECLIPSE)
-# settings.objects.append(chart.POST_NATAL_SOLAR_ECLIPSE)
-# settings.objects.append(chart.POST_NATAL_LUNAR_ECLIPSE)
+# Placidus is undefined inside the polar circle. Kerykeion 6 then computes cusps
+# with Porphyry at the real latitude (angles are unaffected), so the text does the
+# same to stay in step with the wheel.
+POLAR_CHART_CONFIG = _build_chart_config(chart.PORPHYRIUS)
+
+
+def _placidus_defined(subject: charts.Subject) -> bool:
+    """True unless Swiss Ephemeris reports the location is inside the polar circle,
+    where Placidus cusps cannot be calculated. Any other error propagates."""
+    try:
+        swe.houses_ex2(subject.julian_date, subject.latitude, subject.longitude, b'P')
+    except swe.Error as error:
+        if "polar circle" not in str(error):
+            raise
+        return False
+    return True
 
 
 SIGN_RULERS = {
@@ -78,12 +108,13 @@ def iter_unique_aspects(chart_data: dict, object_map: dict):
 
 def _compute_chart_data(dob: datetime, latitude: float, longitude: float, timezone: str | None = None) -> dict:
     # Re-assert the ephemeris path: crewai runs flow methods via asyncio.to_thread,
-    # and pyswisseph doesn't reliably retain the path set at import time once a
+    # and the Swiss Ephemeris binding doesn't reliably retain the path set at import time once a
     # different worker thread makes the first Swiss Ephemeris call.
-    settings.set_swe_filepath()
+    set_swe_filepath()
     subject = charts.Subject(dob, latitude, longitude, timezone=timezone)
-    subject_natal = charts.Natal(subject)
-    natal_data = json.dumps(subject_natal, cls=ToJSON, indent=4)
+    config = CHART_CONFIG if _placidus_defined(subject) else POLAR_CHART_CONFIG
+    subject_natal = charts.Natal(subject, config=config)
+    natal_data = json.dumps(subject_natal, cls=charts.ToJSON, indent=4)
     return json.loads(natal_data)
 
 
@@ -208,6 +239,12 @@ def get_natal_chart(
             f"House System: {chart_data.get('house_system', 'N/A')} "
             "(primary; whole-sign houses provided per object for Hellenistic topics)"
         )
+        if chart_data.get('house_system') != 'Placidus':
+            output_lines.append(
+                "Note: Placidus houses are undefined inside the polar circle, so house "
+                "cusps use Porphyry ('Porphyrius') at the real birth latitude (matching the chart wheel). "
+                "The Ascendant, MC, IC and Descendant are unaffected."
+            )
     else:
         output_lines.append("House System: N/A (birth time unknown)")
     output_lines.append(f"Chart Shape: {chart_data.get('shape', 'N/A')}")
@@ -527,9 +564,11 @@ def get_natal_chart(
 
     # Tight Aspects Summary (orb < 2°) — reuses the already-deduped unique_aspects
     # list, so this can no longer diverge from the main Aspects section (P0-1).
+    # Immanuel's 'orb' is the allowed orb; the actual separation from exact is
+    # 'difference'.
     tight_aspects = []
     for active_obj, passive_obj, aspect_details in unique_aspects:
-        orb = aspect_details.get('orb', 999)
+        orb = abs(aspect_details['difference']['raw'])
         if orb < 2.0:
             active_name = active_obj.get('name', 'Unknown')
             passive_name = passive_obj.get('name', 'Unknown')

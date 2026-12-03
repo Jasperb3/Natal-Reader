@@ -139,3 +139,75 @@ def test_known_time_unchanged(chart_text):
     assert "BIRTH TIME UNKNOWN" not in chart_text
     assert "Chart Ruler:" in chart_text
     assert "* Asc (Angle)" in chart_text
+
+
+TROMSO = (69.6492, 18.9553, "Europe/Oslo")
+
+
+def test_polar_birth_falls_back_to_porphyry():
+    # Placidus is undefined inside the polar circle; Kerykeion 6 computes cusps with
+    # Porphyry at the real latitude, and the text must do the same to match the wheel.
+    from datetime import datetime
+
+    from natal_reader.utils.immanuel_natal_chart import _compute_chart_data, get_chart_facts, get_natal_chart
+
+    dob = datetime(1992, 2, 20, 9, 0)
+    lat, lon, tz = TROMSO
+    out = get_natal_chart(dob, lat, lon, tz)
+    facts = get_chart_facts(dob, lat, lon, tz)
+    asc = next(o for o in _compute_chart_data(dob, lat, lon, tz)["objects"].values() if o["name"] == "Asc")
+
+    assert facts["house_system"] == "Porphyrius"
+    assert "House System: Porphyrius" in out
+    assert "Placidus houses are undefined inside the polar circle" in out
+    # Swiss Ephemeris (and Kerykeion 6) put this Ascendant at 302.55° (Aquarius).
+    assert abs(asc["longitude"]["raw"] - 302.55) < 0.01
+    assert facts["asc_sign"] == "Aquarius"
+
+
+def test_mid_latitude_birth_stays_placidus(chart_text):
+    assert "House System: Placidus" in chart_text
+    assert "Placidus houses are undefined" not in chart_text
+
+
+def test_aspects_limited_to_verifier_types():
+    # CHART_CONFIG keeps the six aspects the Kerykeion wheel draws and the verifier
+    # checks, rather than immanuel 1.9's default of eleven.
+    from datetime import datetime
+
+    from natal_reader.utils.immanuel_natal_chart import get_chart_facts
+    from natal_reader.utils.report_verifier import ASPECT_TYPES
+    from conftest import FIXTURE_SUBJECT
+
+    dob = datetime.strptime(FIXTURE_SUBJECT["date_of_birth"], "%Y-%m-%d %H:%M:%S")
+    bp = FIXTURE_SUBJECT["birthplace"]
+    facts = get_chart_facts(dob, bp["latitude"], bp["longitude"], bp["timezone"])
+
+    assert facts["aspects"]
+    assert {a["type"] for a in facts["aspects"]} <= set(ASPECT_TYPES)
+
+
+def test_tight_aspects_use_actual_separation(chart_text):
+    # "Orb" in Immanuel's aspect data is the *allowed* orb; the actual separation
+    # from exact is `difference`. Tight aspects must be filtered and printed by the
+    # latter.
+    from datetime import datetime
+
+    from natal_reader.utils.immanuel_natal_chart import _compute_chart_data, iter_unique_aspects
+    from conftest import FIXTURE_SUBJECT
+
+    dob = datetime.strptime(FIXTURE_SUBJECT["date_of_birth"], "%Y-%m-%d %H:%M:%S")
+    bp = FIXTURE_SUBJECT["birthplace"]
+    data = _compute_chart_data(dob, bp["latitude"], bp["longitude"])
+    object_map = {str(o["index"]): o for o in data["objects"].values()}
+    expected = {
+        f"{a['name']} {d['type']} {p['name']} (Orb: {abs(d['difference']['raw']):.2f}°)"
+        for a, p, d in iter_unique_aspects(data, object_map)
+        if abs(d["difference"]["raw"]) < 2.0
+    }
+
+    section = chart_text.split("Tight Aspects (Orb < 2°):")[1].split("\n\nAnaretic Placements")[0]
+    printed = {line.strip()[2:] for line in section.splitlines() if line.strip().startswith("- ")}
+
+    assert expected, "fixture chart should have at least one aspect within 2°"
+    assert printed == expected
