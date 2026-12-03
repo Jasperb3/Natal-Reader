@@ -5,8 +5,8 @@ description = "natal_reader using crewAI"
 authors = [{ name = "Benjamin Jasper", email = "ben.j.jasper@gmail.com" }]
 requires-python = ">=3.12.9,<3.13"
 dependencies = [
-    "crewai[tools,google-genai]>=1.15.18",
-    "crewai-cli>=1.15.18",
+    "crewai[tools,google-genai]>=1.15.48",
+    "crewai-cli>=1.15.48",
     "html2text",
     "python-dotenv>=1.1.0",
     "trafilatura>=2.0.0",
@@ -21,7 +21,7 @@ dependencies = [
     "md2pdf>=1.0.1",
     "selenium>=4.32.0",
     "googlemaps>=4.10.0",
-    "qdrant-client>=1.13.0",
+    "qdrant-client~=1.14.3",
     "google-api-python-client>=2.100.0",
     "timezonefinder>=5.2,<6.dev0",
 ]
